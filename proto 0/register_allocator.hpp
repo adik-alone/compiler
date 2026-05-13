@@ -2,130 +2,122 @@
 
 #include "cfg_ir.hpp"
 
-#include <unordered_map>
-#include <unordered_set>
-#include <vector>
+#include <algorithm>
+#include <limits>
 #include <queue>
+#include <stdexcept>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 class RegisterAllocator {
-
 public:
-    void analyze(CFG& cfg){
-        // assign instructions ids
+    explicit RegisterAllocator(const std::vector<std::string>& registers = {
+        "t0", "t1", "t2", "t3", "t4", "t5"
+    }) {
+        setRegisters(registers);
+    }
+
+    void setRegisters(const std::vector<std::string>& registers) {
+        availableRegisters = registers;
+        resetAllocationState();
+    }
+
+    void analyze(CFG& cfg) {
+        ranges.clear();
+        resetAllocationState();
+
         int id = 0;
 
-        for (const auto& block: cfg.getBlocks()){
-            for (const auto& instr: block->instructions){
+        for (const auto& block : cfg.getBlocks()) {
+            for (const auto& instr : block->instructions) {
                 processInstruction(instr, id++);
             }
         }
     }
 
-    // allocate regs
-    std::string reg(
-        const std::string& temp,
-        int currentId
-    ) {
-        // already assign
-        if (mapping.count(temp)){
+    std::string reg(const std::string& temp, int currentId) {
+        if (temp.empty() || temp[0] != 't') {
+            return temp;
+        }
+
+        if (mapping.count(temp)) {
             return mapping[temp];
         }
-        
-        // expire dead temps
+
         expire(currentId);
 
-        // no register left
-
-        if (freeRegs.empty()){
-            throw std::runtime_error("RA: spill required");
+        if (freeRegs.empty()) {
+            throw std::runtime_error("RA: spill required for temporary '" + temp + "'");
         }
 
-        // allocate register
-        std::string r = freeRegs.front();
+        std::string physical = freeRegs.front();
         freeRegs.pop();
 
-        mapping[temp] = r;
+        mapping[temp] = physical;
         active[temp] = ranges[temp];
 
-        return r;
+        return physical;
     }
 
 private:
+    struct Range {
+        int start = std::numeric_limits<int>::max();
+        int end = -1;
+    };
 
-    // lifetime analyze
-    void processInstruction(
-        const IRInstruction& instr,
-        int id
-    ) {
+    void resetAllocationState() {
+        mapping.clear();
+        active.clear();
+
+        freeRegs = std::queue<std::string>();
+
+        for (const auto& reg : availableRegisters) {
+            freeRegs.push(reg);
+        }
+    }
+
+    void processInstruction(const IRInstruction& instr, int id) {
         use(instr.dst, id);
         use(instr.lhs, id);
         use(instr.rhs, id);
 
-        for (const auto& arg: instr.args){
+        for (const auto& arg : instr.args) {
             use(arg, id);
         }
     }
 
-    void use(
-        const std::string& value,
-        int id
-    ) {
-        if (value.empty()){
+    void use(const std::string& value, int id) {
+        if (value.empty() || value[0] != 't') {
             return;
         }
 
-        // temps only
-        if (value[0] != 't'){
-            return;
-        }
-        auto& r = ranges[value];
-
-        r.start = std::min(r.start, id);
-        r.end = std::max(r.end, id);
+        auto& range = ranges[value];
+        range.start = std::min(range.start, id);
+        range.end = std::max(range.end, id);
     }
 
-    void expire(int currentId){
+    void expire(int currentId) {
         std::vector<std::string> dead;
-        for (const auto& [temp, range] : active){
-            if (range.end < currentId){
+
+        for (const auto& [temp, range] : active) {
+            if (range.end < currentId) {
                 dead.push_back(temp);
             }
         }
 
-        for (const auto& temp: dead){
+        for (const auto& temp : dead) {
             freeRegs.push(mapping[temp]);
-
             active.erase(temp);
         }
     }
-    
 
 private:
-    struct Range {
-        int start = 999999;
-        int end = -1;
-    };
-
-    // temp -> lifetime
+    std::vector<std::string> availableRegisters;
 
     std::unordered_map<std::string, Range> ranges;
-
-    // active temps
     std::unordered_map<std::string, Range> active;
-
-    // temp -> reg
     std::unordered_map<std::string, std::string> mapping;
 
-    // avaible regs
-    std::queue<std::string> freeRegs {
-        {
-            "t0",
-            "t1",
-            "t2",
-            "t3",
-            "t4",
-            "t5"
-        }
-    };
+    std::queue<std::string> freeRegs;
 };

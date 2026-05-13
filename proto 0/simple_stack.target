@@ -1,0 +1,43 @@
+arch StackLike {
+    word_size 8
+
+    registers {
+        sp special
+        r0 temp
+        r1 temp
+        r2 temp
+        ret arg ret
+    }
+
+    instruction MOVI {
+        operands dst, imm
+        template "movi {dst}, #{imm}"
+    }
+
+    instruction PLUS {
+        operands dst, lhs, rhs
+        template "plus {dst}, {lhs}, {rhs}"
+    }
+
+    instruction LOADM {
+        operands dst, offset, base
+        template "loadm {dst}, [{base}{offset}]"
+    }
+
+    instruction STOREM {
+        operands src, offset, base
+        template "storem {src}, [{base}{offset}]"
+    }
+
+    match LoadConst -> MOVI(dst, lhs)
+    match Add -> PLUS(dst, lhs, rhs)
+    match Load -> LOADM(dst, lhs, sp)
+    match Store -> STOREM(lhs, dst, sp)
+
+    calling_convention {
+        args ret
+        return ret
+        stack_pointer sp
+        return_address r1
+    }
+}

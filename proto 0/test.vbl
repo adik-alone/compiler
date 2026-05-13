@@ -1,0 +1,22 @@
+int sum(int a, int b) {
+    int c = a + b;
+    return c;
+}
+
+int main() {
+    int x = 1;
+    int y = 2;
+    int z = sum(x, y);
+
+    if (z < 10) {
+        z = z + 1;
+    } else {
+        z = z - 1;
+    }
+
+    while (z < 20) {
+        z = z + 1;
+    }
+
+    return z;
+}

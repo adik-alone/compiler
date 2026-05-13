@@ -1,0 +1,112 @@
+arch SimpleRISC {
+    word_size 8
+
+    registers {
+        zero fixed
+        sp special
+        ra special
+
+        t0 temp
+        t1 temp
+        t2 temp
+        t3 temp
+        t4 temp
+        t5 temp
+
+        a0 arg ret
+        a1 arg
+        a2 arg
+        a3 arg
+    }
+
+    instruction ADD {
+        operands dst, lhs, rhs
+        template "add {dst}, {lhs}, {rhs}"
+    }
+
+    instruction SUB {
+        operands dst, lhs, rhs
+        template "sub {dst}, {lhs}, {rhs}"
+    }
+
+    instruction MUL {
+        operands dst, lhs, rhs
+        template "mul {dst}, {lhs}, {rhs}"
+    }
+
+    instruction DIV {
+        operands dst, lhs, rhs
+        template "div {dst}, {lhs}, {rhs}"
+    }
+
+    instruction LI {
+        operands dst, imm
+        template "li {dst}, {imm}"
+    }
+
+    instruction LOAD {
+        operands dst, offset, base
+        template "ld {dst}, {offset}({base})"
+    }
+
+    instruction STORE {
+        operands src, offset, base
+        template "sd {src}, {offset}({base})"
+    }
+
+    instruction JUMP {
+        operands label
+        template "j {label}"
+    }
+
+    instruction BEQZ {
+        operands src, label
+        template "beqz {src}, {label}"
+    }
+
+    instruction SLT {
+        operands dst, lhs, rhs
+        template "slt {dst}, {lhs}, {rhs}"
+    }
+
+    instruction SEQ {
+        operands dst, lhs, rhs
+        template "sub {dst}, {lhs}, {rhs}"
+        template "seqz {dst}, {dst}"
+    }
+
+    instruction MV {
+        operands dst, src
+        template "mv {dst}, {src}"
+    }
+
+    instruction CALL {
+        operands label
+        template "call {label}"
+    }
+
+    instruction RET {
+        operands
+        template "ret"
+    }
+
+    match LoadConst    -> LI(dst, lhs)
+    match Add          -> ADD(dst, lhs, rhs)
+    match Sub          -> SUB(dst, lhs, rhs)
+    match Mul          -> MUL(dst, lhs, rhs)
+    match Div          -> DIV(dst, lhs, rhs)
+    match Load         -> LOAD(dst, lhs, sp)
+    match Store        -> STORE(lhs, dst, sp)
+    match Jump         -> JUMP(target)
+    match BranchIfZero -> BEQZ(lhs, targetFalse)
+    match CmpL         -> SLT(dst, lhs, rhs)
+    match CmpEQ        -> SEQ(dst, lhs, rhs)
+    match Call         -> CALL(target)
+
+    calling_convention {
+        args a0, a1, a2, a3
+        return a0
+        stack_pointer sp
+        return_address ra
+    }
+}
